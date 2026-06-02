@@ -105,6 +105,68 @@
     .onboarding-btn:hover {
       background: #1a5c38;
     }
+    .rotate-hint-root {
+      position: fixed;
+      inset: 0;
+      z-index: 5100;
+      display: none;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: max(16px, env(safe-area-inset-top))
+        max(16px, env(safe-area-inset-right))
+        max(16px, env(safe-area-inset-bottom))
+        max(16px, env(safe-area-inset-left));
+      box-sizing: border-box;
+      background: rgba(0, 0, 0, 0.55);
+    }
+    .rotate-hint-root.is-open {
+      display: flex;
+    }
+    .rotate-hint-box {
+      width: 100%;
+      max-width: 340px;
+      background: #fff;
+      border: 1px solid #c6c6c6;
+      border-radius: 12px;
+      padding: 22px 20px 18px;
+      box-shadow: 0 12px 40px rgba(0, 0, 0, 0.25);
+      text-align: center;
+    }
+    .rotate-hint-icon {
+      margin: 0 0 10px;
+      font-size: 2.5rem;
+      line-height: 1;
+    }
+    .rotate-hint-title {
+      margin: 0;
+      font-size: 1.1rem;
+      font-weight: 600;
+      line-height: 1.35;
+      color: #222;
+    }
+    .rotate-hint-text {
+      margin: 10px 0 0;
+      font-size: 0.95rem;
+      line-height: 1.5;
+      color: #444;
+    }
+    .rotate-hint-btn {
+      margin-top: 18px;
+      padding: 12px 24px;
+      font-size: 16px;
+      border: none;
+      border-radius: 6px;
+      background: #217346;
+      color: #fff;
+      cursor: pointer;
+      font-family: inherit;
+      width: 100%;
+      min-height: 48px;
+    }
+    .rotate-hint-btn:hover {
+      background: #1a5c38;
+    }
     .task-banner p { margin: 0; font-size: 0.95rem; line-height: 1.45; }
     .task-banner .phase { display: none; }
     .excel-shell {
@@ -541,6 +603,17 @@
       border: 1px solid #217346;
       border-radius: 2px;
     }
+    @media (max-width: 768px) {
+      html {
+        touch-action: manipulation;
+      }
+      .formula-input,
+      .cell-inline-input,
+      .name-box,
+      .rename-input {
+        font-size: 16px !important;
+      }
+    }
     @media (max-width: 600px) {
       table.excel th, table.excel td { width: 64px; min-width: 48px; height: 28px; font-size: 11px; }
       .title-bar { padding: 2px 6px 3px; gap: 4px; }
@@ -755,6 +828,26 @@
   </div>
 
   <div class="toast" id="toast"></div>
+
+  <div
+    id="rotateHintRoot"
+    class="rotate-hint-root"
+    aria-modal="true"
+    role="dialog"
+    aria-labelledby="rotateHintTitle"
+    hidden
+  >
+    <div class="rotate-hint-box">
+      <p class="rotate-hint-icon" aria-hidden="true">📱 ⟲</p>
+      <p class="rotate-hint-title" id="rotateHintTitle">Поверните телефон горизонтально</p>
+      <p class="rotate-hint-text">
+        Так таблица и кнопки на ленте помещаются на экране, и с ними удобнее работать.
+      </p>
+      <button type="button" class="rotate-hint-btn" id="rotateHintBtn">
+        Понятно
+      </button>
+    </div>
+  </div>
 
   <div
     id="onboardingRoot"
@@ -2517,7 +2610,11 @@
         document.body.style.overflow = "hidden";
         btn.addEventListener("click", function () {
           root.classList.remove("is-open");
-          document.body.style.overflow = "";
+          if (typeof window.tryShowRotateHint === "function") {
+            window.tryShowRotateHint();
+          } else {
+            document.body.style.overflow = "";
+          }
           taskBanner.classList.add("onboarding-lit");
           gridScroll.focus();
           setTimeout(function () {
@@ -2530,6 +2627,62 @@
             );
           }, 0);
         });
+      })();
+
+      (function initRotateHint() {
+        const ROTATE_DISMISS_KEY = "excel-trainer-rotate-hint-dismissed";
+        const rotateRoot = document.getElementById("rotateHintRoot");
+        const rotateBtn = document.getElementById("rotateHintBtn");
+        const portraitMq = window.matchMedia(
+          "(max-width: 768px) and (orientation: portrait)"
+        );
+
+        function isPortraitMobile() {
+          return portraitMq.matches;
+        }
+
+        function isRotateDismissed() {
+          try {
+            return sessionStorage.getItem(ROTATE_DISMISS_KEY) === "1";
+          } catch (err) {
+            return false;
+          }
+        }
+
+        function syncBodyScrollLock() {
+          const onboardingOpen = document
+            .getElementById("onboardingRoot")
+            .classList.contains("is-open");
+          const rotateOpen = rotateRoot.classList.contains("is-open");
+          document.body.style.overflow =
+            onboardingOpen || rotateOpen ? "hidden" : "";
+        }
+
+        function updateRotateHint() {
+          const onboardingOpen = document
+            .getElementById("onboardingRoot")
+            .classList.contains("is-open");
+          const show =
+            isPortraitMobile() && !isRotateDismissed() && !onboardingOpen;
+          rotateRoot.classList.toggle("is-open", show);
+          rotateRoot.hidden = !show;
+          syncBodyScrollLock();
+        }
+
+        window.tryShowRotateHint = function () {
+          updateRotateHint();
+        };
+
+        portraitMq.addEventListener("change", updateRotateHint);
+        rotateBtn.addEventListener("click", function () {
+          try {
+            sessionStorage.setItem(ROTATE_DISMISS_KEY, "1");
+          } catch (err) {
+            /* ignore */
+          }
+          updateRotateHint();
+        });
+        updateRotateHint();
       })();
     })();
   </script>
